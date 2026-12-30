@@ -1,0 +1,121 @@
+{
+  "manifest_version": "1.0",
+  "tools": [
+    {
+      "name": "knowledge.search",
+      "version": "1.0.0",
+      "server": "knowledge-mcp",
+      "transport": "in_process",
+      "module": "app.tools",
+      "function": "knowledge_search",
+      "risk": "read_only",
+      "description": "Keyword search over synthetic policy documents. Returns document ids and scores, not full text.",
+      "owner": "knowledge-platform",
+      "required_permissions": ["knowledge:read"],
+      "timeout_ms": 2000,
+      "max_output_bytes": 16384,
+      "input_schema": {
+        "type": "object",
+        "required": ["query"],
+        "additionalProperties": false,
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 200},
+          "top_k": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["hits"],
+        "properties": {
+          "hits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["doc_id", "title", "score"],
+              "properties": {
+                "doc_id": {"type": "string"},
+                "title": {"type": "string"},
+                "score": {"type": "number"}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "tickets.search",
+      "version": "1.0.0",
+      "server": "ticketing-mcp",
+      "transport": "in_process",
+      "module": "app.tools",
+      "function": "tickets_search",
+      "risk": "read_only",
+      "description": "Search synthetic service tickets by title text and status. Read-only.",
+      "owner": "service-desk",
+      "required_permissions": ["tickets:read"],
+      "timeout_ms": 2000,
+      "max_output_bytes": 16384,
+      "input_schema": {
+        "type": "object",
+        "required": ["query"],
+        "additionalProperties": false,
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 200},
+          "status": {"type": "string", "enum": ["open", "closed", "any"], "default": "any"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["tickets"],
+        "properties": {
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "status", "priority"],
+              "properties": {
+                "id": {"type": "string"},
+                "title": {"type": "string"},
+                "status": {"type": "string"},
+                "priority": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "tickets.create",
+      "version": "1.0.0",
+      "server": "ticketing-mcp",
+      "transport": "in_process",
+      "module": "app.tools",
+      "function": "tickets_create",
+      "risk": "internal_write",
+      "description": "Open a synthetic service ticket. Idempotent: the same idempotency_key returns the same ticket.",
+      "owner": "service-desk",
+      "required_permissions": ["tickets:write"],
+      "timeout_ms": 3000,
+      "max_output_bytes": 4096,
+      "input_schema": {
+        "type": "object",
+        "required": ["title", "idempotency_key"],
+        "additionalProperties": false,
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 120},
+          "priority": {"type": "string", "enum": ["low", "normal", "high"], "default": "normal"},
+          "idempotency_key": {"type": "string", "minLength": 8, "maxLength": 64}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "required": ["ticket_id", "status", "created"],
+        "properties": {
+          "ticket_id": {"type": "string"},
+          "status": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      }
+    }
+  ]
+}
