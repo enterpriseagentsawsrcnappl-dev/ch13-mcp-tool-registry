@@ -1,5 +1,7 @@
-# Local stack: the tool registry API plus PostgreSQL 16 with pgvector.
-# Run: docker compose up --build   then open http://localhost:19013/docs
+# Local stack: the tool registry API, PostgreSQL 16 with pgvector, and the React UI.
+# Run: docker compose up --build
+#   API and Swagger UI: http://localhost:19013/docs
+#   UI:                 http://localhost:18013
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -23,3 +25,18 @@ services:
       postgres:
         condition: service_healthy
     ports: ["19013:8000"]
+
+  ui:
+    build: ./ui
+    image: ch13-mcp-tool-registry-ui:local
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    depends_on:
+      - api
+    ports: ["18013:18013"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18013/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

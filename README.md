@@ -26,20 +26,47 @@ pip install -e ".[test]"
 python -m pytest -q tests/unit --cov=app --cov-report=term
 ```
 
-Measured in this project: **65 tests, all passing, 92% line coverage of `app/`** (target 85%). Coverage includes every module under `app/`; the uncovered lines are mostly the PostgreSQL store, the HTTP transport, and a few error branches.
+Measured in this project: **65 tests, all passing, 92% line coverage of `app/`** (target 85%). The UI tests are listed in the UI section. Coverage includes every module under `app/`; the uncovered lines are mostly the PostgreSQL store, the HTTP transport, and a few error branches.
 
 ## Run the stack (docker compose)
 
 ```bash
 docker compose up --build
+open http://localhost:18013             # React UI
 open http://localhost:19013/docs        # Swagger UI
 curl -s http://localhost:19013/health/ready
 curl -s -H "X-Agent-Id: support-agent" http://localhost:19013/v1/tools
 ```
 
-Ports: API `19013`, PostgreSQL (pgvector) `25013`. The demo database password is local only.
+Ports: UI `18013`, API `19013`, PostgreSQL (pgvector) `25013`. The demo database password is local only. The `ui` service waits for the `api` service and proxies `/v1`, `/health`, `/openapi.json` and `/docs` to it.
 
-Status: `docker compose config` validates offline. The stack was **not run** on this machine, because Docker was not running during the build.
+Status: the stack was started with `docker compose up --build` on 31 Dec 2026. `/health/live` returned HTTP 200 and the UI served its pages (see Screenshots).
+
+## UI
+
+The UI is a Vite + React 18 + TypeScript app in `ui/`, on the same shell as the chapter 30 UI (its build setup, layout and styling). It shows the project's own routes and content only. Left menu, in this order:
+
+| Menu item | What it shows |
+|---|---|
+| Overview | Status cards, an animated diagram of one call through the gateway, the tools for a chosen agent, and outcome counts from the call log |
+| API reference | Every operation in `/openapi.json`, grouped by tag, with request and response models; links to Swagger UI at `/docs` |
+| Knowledge Base: Term glossary | Project terms, each with its definition and where it appears in the code |
+| Knowledge Base: About this Project | Purpose, the PRD, what is implemented, the README's "not exercised" list, and the PRD acceptance criteria with a status each |
+| Knowledge Base: Tools & Frameworks | Each library and framework with its version and role |
+| Knowledge Base: Code explainer | The layout file by file, the request flow and the test files, with excerpts copied from the code |
+| Check My Understanding (bottom of the menu) | 9 multiple-choice questions, each with four options, one correct answer and an explanation |
+
+Run the UI without Docker:
+
+```bash
+cd ui
+npm ci
+API_PROXY_TARGET=http://localhost:19013 npm run dev    # http://localhost:18013, needs the API running
+npm test                                               # Vitest, offline, no backend needed
+npm run build                                          # typecheck and production build
+```
+
+Measured: **43 UI tests, all passing**, `npm run build` passes, and the UI container answered HTTP 200 on `http://localhost:18013/`.
 
 ## Endpoints
 
@@ -96,7 +123,7 @@ Other functional requirements: FR1 (missing schemas, invalid JSON Schema, duplic
 - The S3 manifest source. Tested only with a fake client (`test_s3_manifest_source_requests_the_pinned_version`).
 - The CloudWatch Logs sink. Tested only with a fake client. The log stream must already exist, and CloudWatch metrics and traces are not implemented.
 - The HTTP (streamable HTTP) transport. It needs a live MCP endpoint.
-- The PostgreSQL store, live compose, and the Lambda or ECS hosting of FastMCP servers.
+- The PostgreSQL store's queries: no unit test covers them. The compose check only confirmed that the API and database containers start and that `/health/live` returns 200. The Lambda or ECS hosting of FastMCP servers is not exercised.
 - The AWS acceptance run in Week 3 of the PRD plan.
 - Any production readiness claim. These are local results only.
 
@@ -141,7 +168,28 @@ app/seed.py          synthetic documents, tickets, allowlists
 app/main.py          FastAPI app
 manifests/           tool-manifest.json
 tests/unit/          65 offline tests
-docs/                architecture and request flow
+ui/                  React UI (Vite, Vitest): menus, API reference, knowledge base, quiz
+docs/                architecture, request flow, screenshots
 ```
 
 `registry.py` and `gateway.py` are separate from the convention's single-file list because the registry contract and the gateway are the subject of this chapter. They would otherwise crowd `tools.py` and `main.py`.
+
+## Screenshots
+
+**Compose verification (31 Dec 2026):** `docker compose up --build` started the API and PostgreSQL containers, and `GET http://localhost:19013/health/live` returned HTTP 200. Statements elsewhere in this README that say the stack was not run describe the original build pass; this check ran afterwards.
+
+![Swagger UI](docs/screenshots/swagger.png)
+
+Swagger UI (`/docs`), captured from the running docker compose stack.
+
+**UI screenshots (31 Dec 2026):** captured with headless Chrome from the running compose stack. The overview shows seven calls made through the API for this check: four succeeded, one schema-invalid, and two denied.
+
+![Overview: status cards, call path diagram, tools for one agent, outcomes](docs/screenshots/ui-overview.png)
+
+![API reference: every operation from openapi.json](docs/screenshots/ui-api-reference.png)
+
+![Knowledge Base: term glossary](docs/screenshots/ui-glossary.png)
+
+![Knowledge Base: About this Project, with the not-exercised list and acceptance criteria](docs/screenshots/ui-knowledge-about.png)
+
+![Check My Understanding: quiz](docs/screenshots/ui-check-my-understanding.png)
